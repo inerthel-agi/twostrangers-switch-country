@@ -3,7 +3,20 @@
 <title>Popup preview</title>
 <script>
 // Renders ../src/popup/popup.html outside the extension with an in-memory chrome.storage stub.
-const store = { code: "KR", country: "South Korea", enabled: true, skips: 18, ghosted: 4, chats: 2, delay: 500 };
+const store = {
+  code: "KR",
+  country: "South Korea",
+  enabled: true,
+  skips: 18,
+  ghosted: 4,
+  chats: 2,
+  delay: 500,
+  history: {
+    KR: { skips: 18, ghosted: 4, chats: 2, updatedAt: Date.now() },
+    CN: { skips: 484, ghosted: 10, chats: 6, updatedAt: Date.now() - 60000 },
+    NO: { skips: 65, ghosted: 0, chats: 0, updatedAt: Date.now() - 120000 },
+  },
+};
 const listeners = [];
 Object.defineProperty(window, "chrome", { configurable: true, writable: true, value: {
   storage: {

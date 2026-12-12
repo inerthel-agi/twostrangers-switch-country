@@ -15,10 +15,12 @@ Browser extension (Manifest V3) for [TwoStrangers](https://twostrangers.pages.de
 - **Country filter**: pick any ISO country with its code and flag in the popup (matched by flag emoji and country name).
 - **Configurable auto-skip**: ON/OFF switch and adjustable average delay between skips (`0.0 s` to `3.0 s`, randomized ±50% to avoid rate limits).
 - **Match alerts**: audio chime + clickable desktop notification to jump straight back to the tab.
-- **Live stats**:
+- **Live stats & difficulty insight**:
   - **Strangers skipped**: total strangers skipped for not matching your country.
   - **Match · no chat**: people from your chosen country who left before any message was sent.
   - **Chats started**: people from your chosen country where at least one message was exchanged.
+  - **Live difficulty readout**: highlights whether a country is easy to find, rare, or has a high ghost rate.
+  - **Per-country history & auto-reset**: switching countries automatically resets the current counters while keeping cumulative stats per country in the **History** tab.
 - **Auto-recovery**: clicks *Next* when a chat ends, retries *Try again* with exponential backoff on server errors, and recovers automatically if a skip stalls.
 
 ## Installation (Developer Mode)

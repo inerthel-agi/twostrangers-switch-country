@@ -13,56 +13,75 @@
         <rect x="8" y="7" width="15" height="12" rx="4" fill="#ff9ebb" stroke="#1e1b16" stroke-width="2"/>
       </svg>
       <span class="brand">Country Skipper</span>
-      <span class="eyebrow">twostrangers</span>
+      <button type="button" class="nav-btn" id="history-toggle" aria-expanded="false">History</button>
     </header>
 
-    <label class="eyebrow" for="country">Destination</label>
-    <div class="pick">
-      <span class="stamp" id="code" aria-hidden="true">FR</span>
-      <img class="flag" id="flag" width="24" height="17" alt="" aria-hidden="true">
-      <select id="country"></select>
-      <svg class="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-        <path d="M3 5l4 4 4-4" fill="none" stroke="#1e1b16" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+    <div id="view-main">
+      <label class="eyebrow" for="country">Destination</label>
+      <div class="pick">
+        <span class="stamp" id="code" aria-hidden="true">FR</span>
+        <img class="flag" id="flag" width="24" height="17" alt="" aria-hidden="true">
+        <select id="country"></select>
+        <svg class="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M3 5l4 4 4-4" fill="none" stroke="#1e1b16" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="perf" aria-hidden="true"></div>
+
+      <label class="switch">
+        <input type="checkbox" id="enabled" role="switch" aria-label="Auto-skip" aria-describedby="state-sub">
+        <span class="track" aria-hidden="true"><span class="knob"></span></span>
+        <span class="state">
+          <strong id="state-title">Auto-skip off</strong>
+          <small id="state-sub">Turn on to start skipping</small>
+        </span>
+      </label>
+
+      <div class="speed">
+        <div class="speed__head">
+          <label class="eyebrow" for="delay">Time between skips</label>
+          <span class="speed__value" id="delay-value" aria-hidden="true">0.3 s</span>
+        </div>
+        <input type="range" id="delay" min="0" max="3000" step="100" value="300">
+        <div class="speed__ends" aria-hidden="true"><span>Instant</span><span>Careful</span></div>
+      </div>
+
+      <footer class="tally">
+        <div>
+          <span class="eyebrow" id="skips-label">Strangers skipped</span>
+          <output id="skips" aria-labelledby="skips-label">000</output>
+        </div>
+        <button type="button" id="reset">Reset</button>
+      </footer>
+
+      <section class="stats" aria-label="Match stats">
+        <div class="stat" title="Matched your country, left before any message">
+          <span class="eyebrow" id="ghosted-label">Match · no chat</span>
+          <output id="ghosted" aria-labelledby="ghosted-label">000</output>
+        </div>
+        <div class="stat" title="Matched your country and started a conversation">
+          <span class="eyebrow" id="chats-label">Chats started</span>
+          <output id="chats" aria-labelledby="chats-label">000</output>
+        </div>
+      </section>
+
+      <div class="insight" id="insight" data-tone="neutral" role="status">
+        <span class="insight__dot" aria-hidden="true"></span>
+        <span class="insight__text" id="insight-text">No data yet for this country</span>
+      </div>
     </div>
 
-    <div class="perf" aria-hidden="true"></div>
-
-    <label class="switch">
-      <input type="checkbox" id="enabled" role="switch" aria-label="Auto-skip" aria-describedby="state-sub">
-      <span class="track" aria-hidden="true"><span class="knob"></span></span>
-      <span class="state">
-        <strong id="state-title">Auto-skip off</strong>
-        <small id="state-sub">Turn on to start skipping</small>
-      </span>
-    </label>
-
-    <div class="speed">
-      <div class="speed__head">
-        <label class="eyebrow" for="delay">Time between skips</label>
-        <span class="speed__value" id="delay-value" aria-hidden="true">0.3 s</span>
+    <section id="view-history" class="history" aria-label="Country history" hidden>
+      <div class="history__head">
+        <div>
+          <span class="eyebrow">Per-country history</span>
+          <small class="history__sub" id="history-sub">Cumulative stats across sessions</small>
+        </div>
+        <button type="button" id="clear-history">Clear</button>
       </div>
-      <input type="range" id="delay" min="0" max="3000" step="100" value="300">
-      <div class="speed__ends" aria-hidden="true"><span>Instant</span><span>Careful</span></div>
-    </div>
-
-    <footer class="tally">
-      <div>
-        <span class="eyebrow" id="skips-label">Strangers skipped</span>
-        <output id="skips" aria-labelledby="skips-label">000</output>
-      </div>
-      <button type="button" id="reset">Reset</button>
-    </footer>
-
-    <section class="stats" aria-label="Match stats">
-      <div class="stat" title="Matched your country, left before any message">
-        <span class="eyebrow" id="ghosted-label">Match · no chat</span>
-        <output id="ghosted" aria-labelledby="ghosted-label">000</output>
-      </div>
-      <div class="stat" title="Matched your country and started a conversation">
-        <span class="eyebrow" id="chats-label">Chats started</span>
-        <output id="chats" aria-labelledby="chats-label">000</output>
-      </div>
+      <ul class="history__list" id="history-list"></ul>
+      <p class="history__empty" id="history-empty" hidden>No history yet. Start skipping to track match difficulty per country.</p>
     </section>
   </main>
   <script src="countries.js"></script>

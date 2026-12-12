@@ -186,17 +186,31 @@ function incrementStat(key) {
       return;
     }
     const gen = resetGen;
+    const statCode = code;
     safeChrome(() =>
-      chrome.storage.local.get(defaults, (cur) => {
+      chrome.storage.local.get(statCode ? { ...defaults, history: {} } : defaults, (cur) => {
         if (!isAlive()) {
           flushingStats = false;
           teardown();
           return;
         }
-        // If a Reset happened while get() was in flight, do not restore the pre-reset counts.
+        // If a Reset or country switch happened while get() was in flight, do not restore pre-reset counts.
         if (gen === resetGen) {
           const next = {};
           for (const k of keys) next[k] = (cur[k] || 0) + batch[k];
+          if (statCode) {
+            const history = { ...(cur.history || {}) };
+            const prev = history[statCode] || { skips: 0, ghosted: 0, chats: 0 };
+            const entry = {
+              skips: prev.skips || 0,
+              ghosted: prev.ghosted || 0,
+              chats: prev.chats || 0,
+              updatedAt: Date.now(),
+            };
+            for (const k of keys) entry[k] += batch[k];
+            history[statCode] = entry;
+            next.history = history;
+          }
           safeChrome(() => chrome.storage.local.set(next));
         }
         if (Object.values(pendingStats).some((v) => v > 0)) flush();

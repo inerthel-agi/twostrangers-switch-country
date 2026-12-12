@@ -198,6 +198,10 @@ srv.listen(0, "127.0.0.1", async () => {
         out.push((watchdogClicks >= 3 && peer.hidden ? "PASS " : "FAIL ") + "watchdog recovers stalled mismatch " + JSON.stringify({ watchdogClicks, hidden: peer.hidden }));
         nb.removeEventListener("click", onWatchdogClick);
 
+        // Per-country history accumulated in storage by content.js
+        const krHist = store.history && store.history.KR;
+        out.push((krHist && krHist.skips > 0 && krHist.chats > 0 ? "PASS " : "FAIL ") + "content.js records per-country history " + JSON.stringify({ krHist }));
+
         let uncaught = 0;
         window.addEventListener("error", () => uncaught++);
         chrome.storage.local.get = () => { throw new Error("Extension context invalidated."); };
@@ -218,17 +222,38 @@ srv.listen(0, "127.0.0.1", async () => {
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${port}/test/popup-preview.html` });
     await new Promise((r) => setTimeout(r, 600));
     const popupCheck = await cdp.send("Runtime.evaluate", {
-      expression: `(() => {
+      expression: `(async () => {
         const out = [];
         const code = document.getElementById("code")?.textContent;
         const flag = document.getElementById("flag");
         const skips = document.getElementById("skips")?.textContent;
         const ghosted = document.getElementById("ghosted")?.textContent;
         const chats = document.getElementById("chats")?.textContent;
+        const insightText = document.getElementById("insight-text")?.textContent;
         out.push((code === "KR" && skips === "018" && ghosted === "004" && chats === "002" ? "PASS " : "FAIL ") + "popup renders code + all 3 counters " + JSON.stringify({ code, skips, ghosted, chats }));
         out.push((flag && flag.src.includes("/kr.png") ? "PASS " : "FAIL ") + "popup renders flag image " + JSON.stringify({ src: flag?.src }));
+        out.push((insightText && insightText.includes("1 in 4") ? "PASS " : "FAIL ") + "popup renders live difficulty insight " + JSON.stringify({ insightText }));
+
+        // History view renders all stored countries with difficulty tags
+        document.getElementById("history-toggle").click();
+        const items = document.querySelectorAll("#history-list .history__item").length;
+        const historyVisible = !document.getElementById("view-history").hidden;
+        out.push((historyVisible && items === 3 ? "PASS " : "FAIL ") + "history tab lists all countries " + JSON.stringify({ historyVisible, items }));
+        document.getElementById("history-toggle").click();
+
+        // Switching country resets current counters to 000 while keeping history
+        const select = document.getElementById("country");
+        select.value = "JP";
+        select.dispatchEvent(new Event("change"));
+        await new Promise((r) => setTimeout(r, 50));
+        const afterSkips = document.getElementById("skips")?.textContent;
+        const afterGhosted = document.getElementById("ghosted")?.textContent;
+        const afterChats = document.getElementById("chats")?.textContent;
+        const historyKept = Object.keys(store.history || {}).length === 3;
+        out.push((afterSkips === "000" && afterGhosted === "000" && afterChats === "000" && historyKept ? "PASS " : "FAIL ") + "switching country auto-resets counters & preserves history " + JSON.stringify({ afterSkips, afterGhosted, afterChats, historyKept }));
         return out;
       })()`,
+      awaitPromise: true,
       returnByValue: true,
     });
     const popupResults = popupCheck.result.value || [];
