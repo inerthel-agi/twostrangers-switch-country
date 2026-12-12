@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Popup preview</title>
+<script>
+// Renders ../src/popup/popup.html outside the extension with an in-memory chrome.storage stub.
+const store = { code: "KR", country: "South Korea", enabled: true, skips: 18, ghosted: 4, chats: 2, delay: 500 };
+const listeners = [];
+Object.defineProperty(window, "chrome", { configurable: true, writable: true, value: {
+  storage: {
+    local: {
+      get(defaults, cb) {
+        const out = {};
+        for (const k in defaults) out[k] = k in store ? store[k] : defaults[k];
+        setTimeout(() => cb(out), 0);
+      },
+      set(obj) {
+        const changes = {};
+        for (const k in obj) { if (store[k] !== obj[k]) changes[k] = { oldValue: store[k], newValue: obj[k] }; store[k] = obj[k]; }
+        if (Object.keys(changes).length) setTimeout(() => listeners.forEach((l) => l(changes, "local")), 0);
+      },
+    },
+    onChanged: { addListener: (l) => listeners.push(l) },
+  },
+}});
+fetch("../src/popup/popup.html").then((r) => r.text()).then((html) => {
+  document.open();
+  document.write(html.replace("<head>", '<head><base href="../src/popup/">'));
+  document.close();
+});
+</script>

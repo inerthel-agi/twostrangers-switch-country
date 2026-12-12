@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Installer TwoStrangers Country Skipper</title>
+  <meta name="description" content="Guide d'installation de l'extension Chromium TwoStrangers Country Skipper (Chrome, Brave, Edge).">
+  <style>
+    :root {
+      --desk: #f2e5c8;
+      --paper: #fff8ea;
+      --ink: #1e1b16;
+      --muted: #6b6156;
+      --line: #d9c9a8;
+      --sun: #ffd23f;
+      --pink: #ff9ebb;
+      --stamp: #c2255c;
+      --warn-bg: #fff1cc;
+      --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --mono: "Cascadia Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 28px 16px 48px;
+      background: var(--desk);
+      color: var(--ink);
+      font: 15px/1.55 var(--display);
+    }
+
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .ticket {
+      position: relative;
+      overflow: hidden;
+      padding: 28px 28px 30px;
+      background: var(--paper);
+      border: 2.5px solid var(--ink);
+      border-radius: 20px;
+      box-shadow: 0 5px 0 var(--ink);
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font: 700 11px/1 var(--display);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* Header */
+    .head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .head svg { flex: none; }
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 4vw, 28px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .badge {
+      margin-left: auto;
+      padding: 5px 10px;
+      border: 2px solid var(--stamp);
+      border-radius: 7px;
+      color: var(--stamp);
+      font: 700 12px/1 var(--mono);
+      letter-spacing: 0.06em;
+      transform: rotate(-3deg);
+    }
+
+    .lead {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    /* Alerts */
+    .alerts {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .alert {
+      padding: 13px 15px;
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      font-size: 14px;
+    }
+    .alert strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .alert--warn {
+      background: var(--warn-bg);
+      box-shadow: 0 3px 0 var(--ink);
+    }
+    .alert--warn strong { color: var(--stamp); }
+    .alert--note {
+      background: #fffdf7;
+      border-style: dashed;
+    }
+
+    /* Perforation */
+    .perf {
+      position: relative;
+      margin: 24px -28px;
+      border-top: 2px dashed var(--line);
+    }
+    .perf::before,
+    .perf::after {
+      content: "";
+      position: absolute;
+      top: -12px;
+      width: 22px;
+      height: 22px;
+      border: 2.5px solid var(--ink);
+      border-radius: 50%;
+      background: var(--desk);
+    }
+    .perf::before { left: -13px; }
+    .perf::after { right: -13px; }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    /* Steps */
+    .steps {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 12px;
+      counter-reset: step;
+    }
+    .steps li {
+      counter-increment: step;
+      display: grid;
+      grid-template-columns: 32px 1fr;
+      gap: 12px;
+      align-items: start;
+      padding: 12px 14px;
+      border: 2px solid var(--line);
+      border-radius: 12px;
+      background: #fffcf4;
+    }
+    .steps li::before {
+      content: counter(step);
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      background: var(--sun);
+      font: 800 14px/1 var(--mono);
+    }
+    .steps p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+    .dl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      padding: 8px 14px;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      background: var(--sun);
+      color: var(--ink);
+      font: 800 13px/1 var(--display);
+      text-decoration: none;
+      box-shadow: 0 2px 0 var(--ink);
+    }
+    .dl-btn:hover { translate: 0 -1px; box-shadow: 0 3px 0 var(--ink); }
+    .dl-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+    /* Copyable browser URLs */
+    .urls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .url-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      background: var(--paper);
+      color: var(--ink);
+      font: 700 12px/1 var(--mono);
+      cursor: pointer;
+    }
+    .url-btn:hover { background: var(--sun); }
+    .url-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .url-btn small { font-family: var(--display); font-weight: 600; color: var(--muted); }
+
+    code {
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--desk);
+      font: 600 13px var(--mono);
+    }
+
+    /* Counters info */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    .card {
+      padding: 12px 14px;
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      background: var(--paper);
+    }
+    .card .eyebrow { margin-bottom: 6px; }
+    .card p { margin: 0; font-size: 13px; color: var(--muted); }
+
+    footer {
+      margin-top: 22px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    footer a {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    @media (max-width: 520px) {
+      .ticket { padding: 20px 18px 22px; }
+      .perf { margin: 20px -18px; }
+      .badge { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <main class="ticket">
+      <header class="head">
+        <svg width="34" height="30" viewBox="0 0 24 22" aria-hidden="true">
+          <rect x="1" y="1" width="15" height="12" rx="4" fill="#ffd23f" stroke="#1e1b16" stroke-width="2"/>
+          <rect x="8" y="7" width="15" height="12" rx="4" fill="#ff9ebb" stroke="#1e1b16" stroke-width="2"/>
+        </svg>
+        <h1>TwoStrangers Country Skipper</h1>
+        <span class="badge">CHROMIUM · MV3</span>
+      </header>
+
+      <p class="lead">
+        Passe automatiquement les inconnus sur <strong>TwoStrangers</strong> jusqu'à tomber sur une personne du pays choisi, avec alerte sonore, notification et compteurs.
+      </p>
+
+      <div class="alerts">
+        <div class="alert alert--warn" role="alert">
+          <strong>Attention — Navigateurs Chromium uniquement</strong>
+          Cette extension est réservée aux navigateurs basés sur <strong>Chromium</strong> (<strong>Google Chrome</strong>, <strong>Brave</strong>, <strong>Microsoft Edge</strong>, <strong>Opera</strong>, <strong>Vivaldi</strong>, etc.). Elle ne fonctionne pas sur Firefox ni Safari.
+        </div>
+
+        <div class="alert alert--note" role="note">
+          <strong>À savoir avant d'utiliser l'extension</strong>
+          Tomber sur le pays choisi ne garantit pas qu'une discussion aura lieu : l'autre personne peut <strong>skip à tout moment</strong>, y compris immédiatement après la connexion. Dans ce cas, le match est compté dans <code>Match · no chat</code> et la recherche repart automatiquement.
+        </div>
+      </div>
+
+      <div class="perf" aria-hidden="true"></div>
+
+      <section aria-labelledby="install-title">
+        <h2 id="install-title">Comment installer l'extension</h2>
+        <ol class="steps">
+          <li>
+            <div>
+              <strong>Télécharger les fichiers de l'extension</strong>
+              <p>Télécharge l'archive ZIP puis décompresse-la sur ton ordinateur (le dossier doit contenir <code>manifest.json</code>).</p>
+              <a class="dl-btn" href="https://github.com/inerthel-agi/twostrangers-switch-country/archive/refs/heads/main.zip">Télécharger l'extension (.zip)</a>
+            </div>
+          </li>
+          <li>
+            <div>
+              <strong>Ouvrir la page des extensions de ton navigateur</strong>
+              <p>Clique sur l'adresse correspondant à ton navigateur pour la copier, puis colle-la dans la barre d'adresse :</p>
+              <div class="urls">
+                <button class="url-btn" type="button" data-copy="chrome://extensions">chrome://extensions <small>Chrome</small></button>
+                <button class="url-btn" type="button" data-copy="brave://extensions">brave://extensions <small>Brave</small></button>
+                <button class="url-btn" type="button" data-copy="edge://extensions">edge://extensions <small>Edge</small></button>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div>
+              <strong>Activer le Mode développeur</strong>
+              <p>Active l'interrupteur <strong>Mode développeur</strong> (<em>Developer mode</em>) en haut à droite de la page des extensions.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <strong>Charger l'extension non empaquetée</strong>
+              <p>Clique sur <strong>Charger l'extension non empaquetée</strong> (<em>Load unpacked</em>) et sélectionne le dossier décompressé contenant <code>manifest.json</code>.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <strong>Configurer et lancer sur TwoStrangers</strong>
+              <p>Épingle l'extension dans la barre d'outils, choisis ton pays (<strong>Destination</strong>), règle le délai entre skips, active <strong>Auto-skip</strong>, puis ouvre <a href="https://twostrangers.pages.dev/chat" target="_blank" rel="noopener noreferrer">twostrangers.pages.dev/chat</a>.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <div class="perf" aria-hidden="true"></div>
+
+      <section aria-labelledby="stats-title">
+        <h2 id="stats-title">Compteurs inclus</h2>
+        <div class="grid">
+          <div class="card">
+            <span class="eyebrow">Strangers skipped</span>
+            <p>Nombre total d'inconnus passés automatiquement parce que leur pays ne correspondait pas.</p>
+          </div>
+          <div class="card">
+            <span class="eyebrow">Match · no chat</span>
+            <p>Personnes du bon pays qui ont quitté avant qu'aucun message ne soit envoyé.</p>
+          </div>
+          <div class="card">
+            <span class="eyebrow">Chats started</span>
+            <p>Conversations réellement entamées avec le bon pays (au moins 1 message envoyé).</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      Extension Manifest V3 pour <a href="https://twostrangers.pages.dev/chat" target="_blank" rel="noopener noreferrer">TwoStrangers</a> · <a href="https://github.com/inerthel-agi/twostrangers-switch-country" target="_blank" rel="noopener noreferrer">Code source sur GitHub</a> · Navigateurs Chromium uniquement.
+    </footer>
+  </div>
+
+  <script>
+    document.querySelectorAll("[data-copy]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const text = btn.dataset.copy;
+        try {
+          await navigator.clipboard.writeText(text);
+          const orig = btn.innerHTML;
+          btn.textContent = "Copié : " + text;
+          setTimeout(() => { btn.innerHTML = orig; }, 1400);
+        } catch {
+          prompt("Copie cette adresse dans la barre de ton navigateur :", text);
+        }
+      });
+    });
+  </script>
+</body>
+</html>

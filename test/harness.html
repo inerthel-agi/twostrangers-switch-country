@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>content.js harness</title>
+<style>.banner{display:none}.banner.show{display:flex}</style>
+</head>
+<body>
+<header><button class="btn" id="nextBtn" type="button">Next</button></header>
+<main id="thread"><div id="empty"><h2>Looking for someone</h2></div></main>
+<div class="banner" id="banner"><span id="bannerText">The stranger left.</span><button id="bannerBtn">Find someone new</button></div>
+<pre id="out"></pre>
+<script>
+// chrome API stub
+const store = { country: "Japan", code: "JP", enabled: true, skips: 0 };
+const listeners = [];
+const sent = [];
+Object.defineProperty(window, "chrome", { configurable: true, writable: true, value: {
+  storage: {
+    local: {
+      get(keys, cb) {
+        const out = {};
+        if (Array.isArray(keys)) keys.forEach((k) => { if (k in store) out[k] = store[k]; });
+        else for (const k in keys) out[k] = k in store ? store[k] : keys[k];
+        setTimeout(() => cb(out), 0);
+      },
+      set(obj) {
+        const changes = {};
+        for (const k in obj) { if (store[k] !== obj[k]) changes[k] = { oldValue: store[k], newValue: obj[k] }; store[k] = obj[k]; }
+        if (Object.keys(changes).length) setTimeout(() => listeners.forEach((l) => l(changes, "local")), 0);
+      },
+    },
+    onChanged: { addListener: (l) => listeners.push(l) },
+  },
+  runtime: { sendMessage: (m) => sent.push(m) },
+}});
+
+// Fake site replicating twostrangers chat.js DOM behaviour
+const $ = (id) => document.getElementById(id);
+const thread = $("thread"), banner = $("banner"), bannerText = $("bannerText");
+let nextClicks = 0;
+const dn = new Intl.DisplayNames(["en"], { type: "region" });
+const flagOf = (c) => String.fromCodePoint(0x1f1e6 + c.charCodeAt(0) - 65, 0x1f1e6 + c.charCodeAt(1) - 65);
+function systemNote(t) { const el = document.createElement("div"); el.className = "sys"; el.textContent = t; thread.appendChild(el); }
+function clearThread() { thread.querySelectorAll(".msg, .sys, .time").forEach((n) => n.remove()); }
+function showBanner(t) { bannerText.textContent = t; banner.classList.add("show"); }
+function hideBanner() { banner.classList.remove("show"); }
+function startSearch() { clearThread(); hideBanner(); }
+function enterRoom(code) { clearThread(); hideBanner(); systemNote("Connected. Say hi."); systemNote(flagOf(code) + " Stranger from " + dn.of(code) + "."); }
+function endRoom() { systemNote("The stranger left."); showBanner("The stranger left."); }
+function addMsg(t) { const r = document.createElement("div"); r.className = "msg them"; const b = document.createElement("div"); b.className = "bubble"; b.textContent = t; r.appendChild(b); thread.appendChild(r); }
+$("nextBtn").addEventListener("click", () => { nextClicks++; startSearch(); });
+$("bannerBtn").addEventListener("click", () => { hideBanner(); startSearch(); });
+startSearch();
+</script>
+<script src="../src/content.js"></script>
+<script>
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, info) => results.push((ok ? "PASS " : "FAIL ") + name + (info ? " " + JSON.stringify(info) : ""));
+async function reset() { await sleep(1700); clearThread(); hideBanner(); await sleep(50); nextClicks = 0; sent.length = 0; }
+
+async function runTests() {
+  await sleep(1700);
+  check("no skip on load (hidden static banner)", nextClicks === 0, { nextClicks });
+
+  const t0 = performance.now(); enterRoom("FR");
+  while (!nextClicks && performance.now() - t0 < 1000) await sleep(5);
+  const took = Math.round(performance.now() - t0); await sleep(500);
+  check("mismatch skipped once, within 150-450 ms (default 300 ms ±50%), counter +1", took >= 150 && took <= 480 && nextClicks === 1 && store.skips === 1, { took, nextClicks, skips: store.skips });
+
+  for (const [ms, lo, hi] of [[0, 0, 60], [1000, 500, 1550]]) {
+    await reset();
+    chrome.storage.local.set({ delay: ms }); await sleep(50);
+    const t = performance.now(); enterRoom("FR");
+    while (!nextClicks && performance.now() - t < 3000) await sleep(5);
+    const took = Math.round(performance.now() - t);
+    check(`delay setting ${ms} ms: skipped within ${lo}-${hi} ms`, took >= lo && took <= hi && nextClicks === 1, { took, nextClicks });
+  }
+  chrome.storage.local.set({ delay: 300 });
+
+  await reset();
+  enterRoom("JP"); await sleep(1700);
+  check("match: no skip, notification sent", nextClicks === 0 && sent.length === 1 && sent[0].country === "Japan", { nextClicks, sent });
+
+  const ghostedBefore = store.ghosted || 0;
+  endRoom(); await sleep(1700);
+  check("stranger left while matched with 0 messages: auto-skips once & ghosted +1", nextClicks === 1 && store.ghosted === ghostedBefore + 1, { nextClicks, ghosted: store.ghosted });
+
+  await reset();
+  enterRoom("JP"); await sleep(1700);
+  const chatsBefore = store.chats || 0;
+  addMsg("Stranger from France."); addMsg("The stranger left."); await sleep(1700);
+  check("fake system text in chat bubbles ignored & chats +1", nextClicks === 0 && store.chats === chatsBefore + 1, { nextClicks, chats: store.chats });
+
+  endRoom(); await sleep(1700);
+  check("stranger left after conversation started: auto-skips once without incrementing ghosted", nextClicks === 1 && store.chats === chatsBefore + 1 && store.ghosted === ghostedBefore + 1, { nextClicks, chats: store.chats, ghosted: store.ghosted });
+
+  await reset();
+  enterRoom("FR"); await sleep(50); startSearch(); enterRoom("JP"); await sleep(1700);
+  check("pending skip not applied to the next room", nextClicks === 0 && sent.length === 1, { nextClicks, sent });
+
+  startSearch(); enterRoom("DE"); await sleep(1700);
+  check("new room after a manual skip from matched: search resumes", nextClicks === 1, { nextClicks });
+
+  await reset();
+  enterRoom("FR"); await sleep(50); chrome.storage.local.set({ enabled: false }); await sleep(1700);
+  check("OFF cancels pending skip", nextClicks === 0, { nextClicks });
+  enterRoom("DE"); await sleep(1700);
+  check("OFF: nothing happens", nextClicks === 0, { nextClicks });
+  chrome.storage.local.set({ enabled: true }); await sleep(1700);
+  check("ON mid-chat evaluates the current room", nextClicks === 1, { nextClicks });
+
+  await reset();
+  chrome.storage.local.set({ country: "st. lucia" }); await sleep(50);
+  enterRoom("LC"); await sleep(1700);
+  check("'St. Lucia' case-insensitive match", nextClicks === 0 && sent.at(-1)?.country === "St. Lucia", { nextClicks, sent });
+
+  // Current app (SPA): one reused .peer banner (hidden attribute + text node updates),
+  // .msg--{kind} messages, .btn-next whose "Skip" needs a second click ("Skip?") within 3 s.
+  await reset();
+  chrome.storage.local.set({ country: "South Korea", code: "KR" }); await sleep(50);
+  $("nextBtn").remove();
+  const app = document.createElement("div");
+  app.innerHTML = '<div class="bar"><div class="peer" hidden> </div></div><div class="messages"></div>'
+    + '<button type="button" class="btn-next"><span>Skip</span><span class="btn-next__key">(Esc)</span></button>';
+  document.body.appendChild(app);
+  const peerEl = app.querySelector(".peer"), msgs = app.querySelector(".messages"), nb = app.querySelector(".btn-next");
+  const label = nb.firstChild.firstChild;
+  let mode = "idle", armed = false, armTimer = null, moveOns = 0, presses = 0;
+  const setPeer = (txt, connected) => { peerEl.firstChild.nodeValue = txt; peerEl.hidden = !connected; };
+  const setMode = (m) => { mode = m; armed = false; clearTimeout(armTimer); label.nodeValue = m === "next" ? "Next" : "Skip"; };
+  const pushMsg = (t, kind) => { const d = document.createElement("div"); d.className = "msg msg--" + kind; d.textContent = t; msgs.appendChild(d); };
+  const UNKNOWN = "Connected to a stranger in 🏳️ Unknown! Say hi!";
+  const spaMatch = (flag, name) => { msgs.replaceChildren(); setPeer(`Connected to a stranger in ${flag} ${name}! Say hi!`, true); setMode("skip"); };
+  const spaLeft = () => { setPeer(UNKNOWN, false); pushMsg("Stranger left the chat.", "end"); setMode("next"); };
+  nb.addEventListener("click", () => {
+    presses++;
+    if (mode === "idle") return;
+    if (mode === "skip" && !armed) { armed = true; label.nodeValue = "Skip?"; armTimer = setTimeout(() => setMode(mode), 3000); return; }
+    moveOns++; setPeer(UNKNOWN, false); msgs.replaceChildren(); setMode("idle");
+  });
+
+  const skipsBefore = store.skips;
+  const t1 = performance.now(); spaMatch(flagOf("FR"), "France");
+  while (!moveOns && performance.now() - t1 < 1000) await sleep(5);
+  const spaTook = Math.round(performance.now() - t1); await sleep(500);
+  check("SPA mismatch: confirmed skip (2 clicks) within 450 ms, counter +1", spaTook <= 480 && moveOns === 1 && presses === 2 && store.skips === skipsBefore + 1, { spaTook, moveOns, presses, skips: store.skips - skipsBefore });
+  spaMatch(flagOf("FR"), "France"); await sleep(2100);
+  check("SPA same country twice in a row: skipped again", moveOns === 2, { moveOns });
+  spaMatch("🏳️", "Unknown"); await sleep(2100);
+  check("SPA unknown country: skipped", moveOns === 3, { moveOns });
+  spaMatch(flagOf("KR"), "Korea, Republic of"); await sleep(2100);
+  check("SPA server name differs, flag matches: kept + notified", moveOns === 3 && sent.at(-1)?.country === "Korea, Republic of", { moveOns, last: sent.at(-1) });
+  const spaGhostedBefore = store.ghosted || 0;
+  presses = 0;
+  spaLeft(); await sleep(2100);
+  check("SPA 'Stranger left the chat.' while matched with 0 messages: one click resumes & ghosted +1", moveOns === 4 && presses === 1 && store.ghosted === spaGhostedBefore + 1, { moveOns, presses, ghosted: store.ghosted });
+  spaMatch(flagOf("KR"), "South Korea"); await sleep(2100);
+  const spaChatsBefore = store.chats || 0;
+  pushMsg("Stranger left the chat.", "them"); pushMsg("Connected to a stranger in 🇫🇷 France! Say hi!", "them"); await sleep(2100);
+  check("SPA stranger's fake system text ignored & chats +1", moveOns === 4 && store.chats === spaChatsBefore + 1, { moveOns, chats: store.chats });
+  presses = 0;
+  spaLeft(); await sleep(2100);
+  check("SPA 'Stranger left the chat.' after conversation: one click resumes without incrementing ghosted", moveOns === 5 && presses === 1 && store.chats === spaChatsBefore + 1 && store.ghosted === spaGhostedBefore + 1, { moveOns, presses, chats: store.chats, ghosted: store.ghosted });
+  spaMatch("🏳️", "south korea"); await sleep(2100);
+  check("SPA name-only match, case-insensitive", moveOns === 5 && sent.at(-1)?.country === "south korea", { moveOns, last: sent.at(-1) });
+
+  // "Connection lost." hint with the chat's own "Try again" button
+  let retries = 0;
+  const hint = document.createElement("div"); hint.className = "hint hint--interactive";
+  hint.innerHTML = '<p class="hint__text"> </p> <button class="hint__btn" type="button">Try again</button>';
+  hint.querySelector("button").addEventListener("click", () => { retries++; hint.remove(); });
+  app.appendChild(hint);
+  hint.firstChild.firstChild.nodeValue = "Looking for someone…";
+  pushMsg("Connection lost.", "them"); await sleep(2300);
+  check("SPA stranger typing 'Connection lost.' is ignored", retries === 0, { retries });
+  hint.firstChild.firstChild.nodeValue = "Connection lost.";
+  const t2 = performance.now();
+  while (!retries && performance.now() - t2 < 3000) await sleep(10);
+  const retryTook = Math.round(performance.now() - t2);
+  check("SPA 'Connection lost.': Try again pressed once after 1-2 s", retries === 1 && retryTook >= 1000 && retryTook <= 2100, { retries, retryTook });
+  chrome.storage.local.set({ enabled: false }); await sleep(50);
+  const hint2 = hint.cloneNode(true); hint2.querySelector("button").addEventListener("click", () => retries++);
+  app.appendChild(hint2); await sleep(2300);
+  check("OFF: no retry", retries === 1, { retries });
+
+  // "The server is full right now." comes back on the same hint element after each retry
+  chrome.storage.local.set({ enabled: true }); await sleep(50);
+  spaMatch(flagOf("KR"), "South Korea"); await sleep(200); // a successful connection resets the backoff
+  let busyRetries = 0;
+  const busy = document.createElement("div"); busy.className = "hint hint--interactive";
+  busy.innerHTML = '<p class="hint__text">The server is full right now.</p> <button class="hint__btn" type="button">Try again</button>';
+  const busyText = busy.firstChild.firstChild;
+  busy.querySelector("button").addEventListener("click", () => {
+    busyRetries++;
+    busyText.nodeValue = "Looking for someone…";
+    setTimeout(() => { busyText.nodeValue = "The server is full right now."; }, 100);
+  });
+  app.appendChild(busy); await sleep(6500);
+  check("server full again after a retry: Try again pressed again, with backoff", busyRetries >= 2 && busyRetries <= 3, { busyRetries });
+  busy.remove();
+
+  document.getElementById("out").textContent = results.join("\n");
+  return results;
+}
+</script>
+</body>
+</html>

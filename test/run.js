@@ -1,0 +1,252 @@
+// Headless Chrome test runner: executes test/harness.html + popup-preview smoke check.
+// Usage: node test/run.js
+const http = require("http");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { spawn } = require("child_process");
+
+const root = path.resolve(__dirname, "..");
+const mime = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".png": "image/png",
+  ".json": "application/json",
+};
+
+function findChrome() {
+  const candidates =
+    process.platform === "win32"
+      ? [
+          path.join(process.env.ProgramFiles || "", "Google/Chrome/Application/chrome.exe"),
+          path.join(process.env["ProgramFiles(x86)"] || "", "Google/Chrome/Application/chrome.exe"),
+          path.join(process.env.LocalAppData || "", "Google/Chrome/Application/chrome.exe"),
+          path.join(process.env.ProgramFiles || "", "BraveSoftware/Brave-Browser/Application/brave.exe"),
+          path.join(process.env.ProgramFiles || "", "Microsoft/Edge/Application/msedge.exe"),
+        ]
+      : ["/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"];
+  const found = candidates.find((p) => p && fs.existsSync(p));
+  if (!found) throw new Error("No Chromium-based browser found.");
+  return found;
+}
+
+function connectCdp(wsUrl) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl);
+    let id = 0;
+    const exceptions = [];
+    ws.addEventListener("error", reject);
+    ws.addEventListener("open", () => {
+      const send = (method, params = {}) =>
+        new Promise((res, rej) => {
+          const cid = ++id;
+          const onMsg = (ev) => {
+            const msg = JSON.parse(ev.data);
+            if (msg.id === cid) {
+              ws.removeEventListener("message", onMsg);
+              msg.error ? rej(msg.error) : res(msg.result);
+            }
+          };
+          ws.addEventListener("message", onMsg);
+          ws.send(JSON.stringify({ id: cid, method, params }));
+        });
+      ws.addEventListener("message", (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.method === "Runtime.exceptionThrown") exceptions.push(msg.params.exceptionDetails);
+      });
+      resolve({ ws, send, exceptions });
+    });
+  });
+}
+
+const srv = http.createServer((req, res) => {
+  const rel = decodeURIComponent(req.url.split("?")[0]).replace(/^\/+/, "");
+  const file = path.resolve(root, rel);
+  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    res.writeHead(404);
+    return res.end();
+  }
+  res.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" });
+  fs.createReadStream(file).pipe(res);
+});
+
+srv.listen(0, "127.0.0.1", async () => {
+  const port = srv.address().port;
+  const userDataDir = path.join(os.tmpdir(), "twostrangers-test-" + Date.now());
+  const chrome = spawn(
+    findChrome(),
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--remote-debugging-port=0",
+      "--user-data-dir=" + userDataDir,
+      `http://127.0.0.1:${port}/test/harness.html`,
+    ],
+    { stdio: ["ignore", "pipe", "pipe"] },
+  );
+
+  const ready = new Promise((resolve, reject) => {
+    chrome.stderr.on("data", (d) => {
+      const m = d.toString().match(/DevTools listening on (ws:\/\/\S+)/);
+      if (m) resolve(m[1]);
+    });
+    setTimeout(() => reject(new Error("Chrome CDP timeout")), 15000);
+  });
+
+  try {
+    const wsUrl = await ready;
+    const listPort = new URL(wsUrl).port;
+    let target;
+    for (let i = 0; i < 40; i++) {
+      const targets = await fetch(`http://127.0.0.1:${listPort}/json/list`).then((r) => r.json());
+      target = targets.find((t) => t.url.includes("harness.html"));
+      if (target) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+
+    const cdp = await connectCdp(target.webSocketDebuggerUrl);
+    await cdp.send("Runtime.enable");
+    await cdp.send("Page.enable");
+    await cdp.send("Page.reload");
+    await new Promise((r) => setTimeout(r, 400));
+    await cdp.send("Runtime.evaluate", {
+      expression: 'new Promise((r) => document.readyState === "complete" ? r() : window.addEventListener("load", r))',
+      awaitPromise: true,
+    });
+
+    const main = await cdp.send("Runtime.evaluate", {
+      expression: "runTests()",
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (main.exceptionDetails) throw new Error(JSON.stringify(main.exceptionDetails));
+    const mainResults = main.result.value || [];
+
+    const extra = await cdp.send("Runtime.evaluate", {
+      expression: `(async () => {
+        const out = [];
+        const nb = document.querySelector(".btn-next");
+        let clicks = 0;
+        const onClick = () => clicks++;
+        nb.addEventListener("click", onClick);
+        const msgs = document.querySelector(".messages");
+        const peer = document.querySelector(".peer");
+
+        chrome.storage.local.set({ country: "South Korea", code: "KR", enabled: true });
+        await new Promise((r) => setTimeout(r, 50));
+        msgs.replaceChildren();
+        peer.firstChild.nodeValue = "Connected to a stranger in 🇰🇷 South Korea! Say hi!";
+        peer.hidden = false;
+        await new Promise((r) => setTimeout(r, 100));
+        const chatsBeforeMe = store.chats || 0;
+        const me = document.createElement("div");
+        me.className = "msg msg--me";
+        me.textContent = "Stranger left the chat.";
+        msgs.appendChild(me);
+        await new Promise((r) => setTimeout(r, 600));
+        out.push((clicks === 0 && store.chats === chatsBeforeMe + 1 ? "PASS " : "FAIL ") + "own message (.msg--me) ignored & counts as chat " + JSON.stringify({ clicks, chats: store.chats }));
+
+        const end = document.createElement("div");
+        end.className = "msg msg--end";
+        end.textContent = "Stranger left the chat.";
+        msgs.appendChild(end);
+        await new Promise((r) => setTimeout(r, 600));
+        out.push((clicks === 1 ? "PASS " : "FAIL ") + "stranger leaves after my message: auto-skips once " + JSON.stringify({ clicks }));
+        nb.removeEventListener("click", onClick);
+
+        chrome.storage.local.set({ country: "Türkiye", code: "TR", enabled: true });
+        await new Promise((r) => setTimeout(r, 50));
+        const beforeSent = sent.length;
+        msgs.replaceChildren();
+        peer.firstChild.nodeValue = "Connected to a stranger in 🏳️ Turkey! Say hi!";
+        peer.hidden = false;
+        await new Promise((r) => setTimeout(r, 600));
+        out.push((sent.length === beforeSent + 1 ? "PASS " : "FAIL ") + "alias match (Turkey -> Türkiye) " + JSON.stringify({ last: sent.at(-1) }));
+
+        // Transiently disabled Skip button: retries until enabled instead of stalling forever
+        chrome.storage.local.set({ country: "South Korea", code: "KR", enabled: true, delay: 100 });
+        await new Promise((r) => setTimeout(r, 50));
+        let disabledClicks = 0;
+        const onDisabledClick = () => {
+          disabledClicks++;
+          if (disabledClicks >= 2) peer.hidden = true;
+        };
+        nb.addEventListener("click", onDisabledClick);
+        nb.disabled = true;
+        peer.hidden = true;
+        await new Promise((r) => setTimeout(r, 50));
+        peer.firstChild.nodeValue = "Connected to a stranger in 🇫🇷 France! Say hi!";
+        peer.hidden = false;
+        await new Promise((r) => setTimeout(r, 300));
+        const clicksWhileDisabled = disabledClicks;
+        nb.disabled = false;
+        await new Promise((r) => setTimeout(r, 400));
+        out.push((clicksWhileDisabled === 0 && disabledClicks >= 1 && peer.hidden ? "PASS " : "FAIL ") + "transiently disabled Skip button retries & skips " + JSON.stringify({ clicksWhileDisabled, disabledClicks, hidden: peer.hidden }));
+        nb.removeEventListener("click", onDisabledClick);
+
+        // Stuck mismatch (e.g. failed confirmation / coalesced same-country): watchdog recovers
+        let watchdogClicks = 0;
+        const onWatchdogClick = () => {
+          watchdogClicks++;
+          if (watchdogClicks >= 3) peer.hidden = true; // first 2 clicks fail to clear .peer, watchdog retries
+        };
+        nb.addEventListener("click", onWatchdogClick);
+        peer.firstChild.nodeValue = "Connected to a stranger in 🇫🇷 France! Say hi!";
+        peer.hidden = false;
+        await new Promise((r) => setTimeout(r, 2300));
+        out.push((watchdogClicks >= 3 && peer.hidden ? "PASS " : "FAIL ") + "watchdog recovers stalled mismatch " + JSON.stringify({ watchdogClicks, hidden: peer.hidden }));
+        nb.removeEventListener("click", onWatchdogClick);
+
+        let uncaught = 0;
+        window.addEventListener("error", () => uncaught++);
+        chrome.storage.local.get = () => { throw new Error("Extension context invalidated."); };
+        peer.hidden = true;
+        await new Promise((r) => setTimeout(r, 50));
+        peer.firstChild.nodeValue = "Connected to a stranger in 🇫🇷 France! Say hi!";
+        peer.hidden = false;
+        await new Promise((r) => setTimeout(r, 600));
+        out.push((uncaught === 0 ? "PASS " : "FAIL ") + "Extension context invalidated caught & torn down " + JSON.stringify({ uncaught }));
+        return out;
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    const extraResults = extra.result.value || [];
+
+    // Smoke-test popup-preview.html
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${port}/test/popup-preview.html` });
+    await new Promise((r) => setTimeout(r, 600));
+    const popupCheck = await cdp.send("Runtime.evaluate", {
+      expression: `(() => {
+        const out = [];
+        const code = document.getElementById("code")?.textContent;
+        const flag = document.getElementById("flag");
+        const skips = document.getElementById("skips")?.textContent;
+        const ghosted = document.getElementById("ghosted")?.textContent;
+        const chats = document.getElementById("chats")?.textContent;
+        out.push((code === "KR" && skips === "018" && ghosted === "004" && chats === "002" ? "PASS " : "FAIL ") + "popup renders code + all 3 counters " + JSON.stringify({ code, skips, ghosted, chats }));
+        out.push((flag && flag.src.includes("/kr.png") ? "PASS " : "FAIL ") + "popup renders flag image " + JSON.stringify({ src: flag?.src }));
+        return out;
+      })()`,
+      returnByValue: true,
+    });
+    const popupResults = popupCheck.result.value || [];
+
+    const all = [...mainResults, ...extraResults, ...popupResults];
+    console.log(all.join("\n"));
+    if (cdp.exceptions.length) console.error("Uncaught page exceptions:", cdp.exceptions);
+
+    const failed = all.filter((x) => x.startsWith("FAIL"));
+    cdp.ws.close();
+    chrome.kill();
+    srv.close();
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch {}
+    process.exit(failed.length || cdp.exceptions.length ? 1 : 0);
+  } catch (e) {
+    console.error(e);
+    chrome.kill();
+    srv.close();
+    process.exit(1);
+  }
+});
