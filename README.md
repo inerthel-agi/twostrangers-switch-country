@@ -1,58 +1,50 @@
 # TwoStrangers Country Skipper
 
-Extension navigateur (Manifest V3) pour [TwoStrangers](https://twostrangers.pages.dev/chat) qui passe automatiquement les inconnus jusqu'à tomber sur une personne du pays choisi.
+Browser extension (Manifest V3) for [TwoStrangers](https://twostrangers.pages.dev/chat) that automatically skips strangers until someone from your chosen country connects.
 
-**Guide d'installation web** : https://inerthel-agi.github.io/twostrangers-switch-country/
+**Web installation guide**: https://inerthel-agi.github.io/twostrangers-switch-country/
 
 > [!WARNING]
-> **Navigateurs Chromium uniquement** : cette extension fonctionne exclusivement sur les navigateurs basés sur **Chromium** (**Google Chrome**, **Brave**, **Microsoft Edge**, **Opera**, **Vivaldi**, **Arc**, etc.). Elle n'est **pas compatible** avec Firefox ni Safari.
+> **Chromium browsers only**: this extension works exclusively on **Chromium-based browsers** (**Google Chrome**, **Brave**, **Microsoft Edge**, **Opera**, **Vivaldi**, **Arc**, etc.). It is **not compatible** with Firefox or Safari.
 
 > [!NOTE]
-> **Important** : tomber sur une personne du pays sélectionné ne garantit pas qu'elle restera discuter — l'autre personne peut **skip à tout moment**, y compris immédiatement après la connexion. Si elle quitte avant qu'un message soit envoyé, l'extension comptabilise le match dans **Match · no chat** et relance automatiquement la recherche.
+> **Keep in mind**: matching with someone from your selected country does not guarantee they will stay to chat — the other person may **skip at any moment**, including right after connecting. If they leave before any message is sent, the extension logs it under **Match · no chat** and automatically resumes searching.
 
-## Fonctionnalités
+## Features
 
-- **Filtre par pays** : sélection parmi tous les pays ISO avec code + drapeau dans le popup (détection par drapeau et par nom).
-- **Auto-skip configurable** : interrupteur ON/OFF et délai moyen entre chaque skip (`0.0 s` à `3.0 s`, randomisé ±50 % contre le rate-limit).
-- **Alertes sur match** : signal sonore + notification système cliquable pour revenir directement sur l'onglet.
-- **Statistiques en temps réel** :
-  - **Strangers skipped** : nombre d'inconnus passés (mauvais pays).
-  - **Match · no chat** : personnes du bon pays qui ont quitté avant tout échange.
-  - **Chats started** : personnes du bon pays avec au moins un message envoyé.
-- **Reprise automatique** : clique sur *Next* quand un chat se termine et sur *Try again* (avec backoff) en cas d'erreur serveur.
+- **Country filter**: pick any ISO country with its code and flag in the popup (matched by flag emoji and country name).
+- **Configurable auto-skip**: ON/OFF switch and adjustable average delay between skips (`0.0 s` to `3.0 s`, randomized ±50% to avoid rate limits).
+- **Match alerts**: audio chime + clickable desktop notification to jump straight back to the tab.
+- **Live stats**:
+  - **Strangers skipped**: total strangers skipped for not matching your country.
+  - **Match · no chat**: people from your chosen country who left before any message was sent.
+  - **Chats started**: people from your chosen country where at least one message was exchanged.
+- **Auto-recovery**: clicks *Next* when a chat ends, retries *Try again* with exponential backoff on server errors, and recovers automatically if a skip stalls.
 
-## Installation (mode développeur)
+## Installation (Developer Mode)
 
-1. **Télécharger le projet** :
-   - Téléchargez [l'archive ZIP](https://github.com/inerthel-agi/twostrangers-switch-country/archive/refs/heads/main.zip) puis décompressez-la (ou `git clone https://github.com/inerthel-agi/twostrangers-switch-country.git`).
-2. **Ouvrir la page des extensions** dans votre navigateur Chromium :
-   - Chrome : `chrome://extensions`
-   - Brave : `brave://extensions`
-   - Edge : `edge://extensions`
-3. Activer le **Mode développeur** (*Developer mode*) en haut à droite.
-4. Cliquer sur **Charger l'extension non empaquetée** (*Load unpacked*) et sélectionner le dossier racine du projet (celui qui contient `manifest.json`).
-5. Épingler **Country Skipper** dans la barre d'outils, choisir la **Destination**, activer **Auto-skip**, puis ouvrir [twostrangers.pages.dev/chat](https://twostrangers.pages.dev/chat).
+1. **Download the project**:
+   - Download the [ZIP archive](https://github.com/inerthel-agi/twostrangers-switch-country/archive/refs/heads/main.zip) and extract it (or run `git clone https://github.com/inerthel-agi/twostrangers-switch-country.git`).
+2. **Open your browser's Extensions page**:
+   - Chrome: `chrome://extensions`
+   - Brave: `brave://extensions`
+   - Edge: `edge://extensions`
+3. Enable **Developer mode** in the top-right corner.
+4. Click **Load unpacked** and select the extracted folder (the one containing `manifest.json`).
+5. Pin **Country Skipper** to your toolbar, pick a **Destination**, turn **Auto-skip** ON, and open [twostrangers.pages.dev/chat](https://twostrangers.pages.dev/chat).
 
-## Publier la page d'installation (GitHub Pages)
-
-Une page web dédiée à l'installation est prête dans [`docs/index.html`](docs/index.html). Pour l'activer sur GitHub :
-
-1. Pousser le dépôt sur GitHub.
-2. Aller dans **Settings → Pages**.
-3. Sous **Build and deployment**, choisir **Deploy from a branch**, branche `main` et dossier `/docs`, puis enregistrer.
-
-## Structure du projet
+## Project structure
 
 ```text
 ├── manifest.json
 ├── README.md
 ├── docs/
-│   └── index.html          # Page GitHub Pages (guide d'installation)
+│   └── index.html          # GitHub Pages installation guide
 ├── icons/
 │   └── icon{16,32,48,128}.png
 ├── src/
-│   ├── background.js       # Service worker (notifications & réinjection)
-│   ├── content.js          # Détection DOM, auto-skip & watchdog
+│   ├── background.js       # Service worker (notifications & tab re-injection)
+│   ├── content.js          # DOM observer, auto-skip & watchdog
 │   └── popup/
 │       ├── popup.html
 │       ├── popup.css
