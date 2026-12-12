@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — TwoStrangers Country Skipper</title>
+  <style>
+    :root {
+      --desk: #f2e5c8;
+      --paper: #fff8ea;
+      --ink: #1e1b16;
+      --muted: #6b6156;
+      --line: #d9c9a8;
+      --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 16px 48px;
+      background: var(--desk);
+      color: var(--ink);
+      font: 15px/1.6 var(--display);
+    }
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 28px;
+      background: var(--paper);
+      border: 2.5px solid var(--ink);
+      border-radius: 20px;
+      box-shadow: 0 5px 0 var(--ink);
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .meta { margin: 0 0 20px; color: var(--muted); font-size: 13px; }
+    h2 { margin: 22px 0 8px; font-size: 16px; border-top: 2px dashed var(--line); padding-top: 16px; }
+    p, li { color: var(--muted); }
+    strong { color: var(--ink); }
+    a { color: var(--ink); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Privacy Policy</h1>
+    <p class="meta">TwoStrangers Country Skipper · Last updated: December 12, 2026</p>
+
+    <p><strong>TwoStrangers Country Skipper</strong> does not collect, transmit, sell, or share any personal data or chat messages.</p>
+
+    <h2>Data stored locally</h2>
+    <p>The extension uses <code>chrome.storage.local</code> exclusively on your device to save:</p>
+    <ul>
+      <li>Your chosen destination country, auto-skip ON/OFF state, and skip delay preference.</li>
+      <li>Aggregate counters (strangers skipped, matches without chat, chats started) and cumulative per-country history.</li>
+    </ul>
+    <p>This data never leaves your browser and can be cleared at any time using the <strong>Reset</strong> and <strong>Clear</strong> buttons in the popup or by uninstalling the extension.</p>
+
+    <h2>Website interaction</h2>
+    <p>The extension only runs on <code>https://twostrangers.pages.dev/*</code>. It inspects visible connection status banners and system notices in the page DOM to match your selected country and click the Next/Skip or Try again buttons. It does not read, log, or transmit your chat message contents.</p>
+
+    <h2>External image requests</h2>
+    <p>The extension popup loads country flag icons from <code>flagcdn.com</code> based on the ISO country code selected in the popup. No personal identifiers or chat data are included in these image requests.</p>
+
+    <h2>Permissions used</h2>
+    <ul>
+      <li><strong>storage</strong>: Persist preferences and local counters.</li>
+      <li><strong>notifications</strong>: Show a desktop alert when a stranger from your chosen country connects and focus the tab when clicked.</li>
+      <li><strong>scripting</strong> &amp; <strong>host permission</strong> (<code>https://twostrangers.pages.dev/*</code>): Re-inject the content script into already-open TwoStrangers tabs when the extension is installed or updated.</li>
+    </ul>
+
+    <h2>Contact</h2>
+    <p>Questions or issues can be reported on the <a href="https://github.com/inerthel-agi/twostrangers-switch-country/issues">GitHub repository</a>. <a href="./">Back to installation guide</a>.</p>
+  </main>
+</body>
+</html>
