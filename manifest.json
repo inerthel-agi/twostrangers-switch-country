@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TwoStrangers Country Skipper",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Auto-skips strangers on TwoStrangers until one from the chosen country connects.",
   "homepage_url": "https://inerthel-agi.github.io/twostrangers-switch-country/",
   "icons": {
@@ -11,7 +11,10 @@
     "128": "icons/icon128.png"
   },
   "permissions": ["storage", "notifications", "scripting"],
-  "host_permissions": ["https://twostrangers.pages.dev/*"],
+  "host_permissions": [
+    "https://twostrangers.social/*",
+    "https://twostrangers.pages.dev/*"
+  ],
   "background": { "service_worker": "src/background.js" },
   "action": {
     "default_popup": "src/popup/popup.html",
@@ -25,7 +28,10 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://twostrangers.pages.dev/*"],
+      "matches": [
+        "https://twostrangers.social/*",
+        "https://twostrangers.pages.dev/*"
+      ],
       "js": ["src/content.js"],
       "run_at": "document_idle"
     }

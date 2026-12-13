@@ -1,13 +1,13 @@
 // chrome.notifications is not available in content scripts, so the match alert is relayed here.
 // The tab id lives in the notification id: the service worker may be restarted before the click.
 const PREFIX = "match:";
-const SITE_MATCH = "https://twostrangers.pages.dev/*";
+const SITE_MATCHES = ["https://twostrangers.social/*", "https://twostrangers.pages.dev/*"];
 
 // Re-inject the content script into already-open TwoStrangers tabs on install/reload
 // so open chats never stall after reloading the extension.
 chrome.runtime.onInstalled.addListener(async () => {
   try {
-    const tabs = await chrome.tabs.query({ url: SITE_MATCH });
+    const tabs = await chrome.tabs.query({ url: SITE_MATCHES });
     for (const tab of tabs) {
       if (tab.id) {
         chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["src/content.js"] }).catch(() => {});

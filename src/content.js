@@ -295,7 +295,7 @@ function scheduleRetry(errorMessage) {
     retryTimer = null;
     if (!isAlive()) return teardown();
     const btn = findRetryButton(errorMessage);
-    if (!enabled || !btn || btn.disabled || !visible(errorMessage) || !ERROR_RE.test(normalize(errorMessage.textContent))) {
+    if (!enabled || !btn || btn.disabled || !visible(btn) || !visible(errorMessage) || !ERROR_RE.test(normalize(errorMessage.textContent))) {
       return;
     }
     retries++;

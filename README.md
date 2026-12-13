@@ -1,6 +1,6 @@
 # TwoStrangers Country Skipper
 
-Browser extension (Manifest V3) for [TwoStrangers](https://twostrangers.pages.dev/chat) that automatically skips strangers until someone from your chosen country connects.
+Browser extension (Manifest V3) for [TwoStrangers](https://twostrangers.social/chat) that automatically skips strangers until someone from your chosen country connects.
 
 **Web installation guide**: https://inerthel-agi.github.io/twostrangers-switch-country/
 
@@ -33,7 +33,7 @@ Browser extension (Manifest V3) for [TwoStrangers](https://twostrangers.pages.de
    - Edge: `edge://extensions`
 3. Enable **Developer mode** in the top-right corner.
 4. Click **Load unpacked** and select the extracted folder (the one containing `manifest.json`).
-5. Pin **Country Skipper** to your toolbar, pick a **Destination**, turn **Auto-skip** ON, and open [twostrangers.pages.dev/chat](https://twostrangers.pages.dev/chat).
+5. Pin **Country Skipper** to your toolbar, pick a **Destination**, turn **Auto-skip** ON, and open [twostrangers.social/chat](https://twostrangers.social/chat).
 
 ## Project structure
 

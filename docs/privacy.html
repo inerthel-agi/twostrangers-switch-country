@@ -54,7 +54,7 @@
     <p>This data never leaves your browser and can be cleared at any time using the <strong>Reset</strong> and <strong>Clear</strong> buttons in the popup or by uninstalling the extension.</p>
 
     <h2>Website interaction</h2>
-    <p>The extension only runs on <code>https://twostrangers.pages.dev/*</code>. It inspects visible connection status banners and system notices in the page DOM to match your selected country and click the Next/Skip or Try again buttons. It does not read, log, or transmit your chat message contents.</p>
+    <p>The extension only runs on <code>https://twostrangers.social/*</code> (and legacy <code>https://twostrangers.pages.dev/*</code>). It inspects visible connection status banners and system notices in the page DOM to match your selected country and click the Next/Skip or Try again buttons. It does not read, log, or transmit your chat message contents.</p>
 
     <h2>External image requests</h2>
     <p>The extension popup loads country flag icons from <code>flagcdn.com</code> based on the ISO country code selected in the popup. No personal identifiers or chat data are included in these image requests.</p>
@@ -63,7 +63,7 @@
     <ul>
       <li><strong>storage</strong>: Persist preferences and local counters.</li>
       <li><strong>notifications</strong>: Show a desktop alert when a stranger from your chosen country connects and focus the tab when clicked.</li>
-      <li><strong>scripting</strong> &amp; <strong>host permission</strong> (<code>https://twostrangers.pages.dev/*</code>): Re-inject the content script into already-open TwoStrangers tabs when the extension is installed or updated.</li>
+      <li><strong>scripting</strong> &amp; <strong>host permissions</strong> (<code>https://twostrangers.social/*</code>, <code>https://twostrangers.pages.dev/*</code>): Re-inject the content script into already-open TwoStrangers tabs when the extension is installed or updated.</li>
     </ul>
 
     <h2>Contact</h2>
