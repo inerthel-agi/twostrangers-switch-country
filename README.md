@@ -2,6 +2,7 @@
 
 Browser extension (Manifest V3) for [TwoStrangers](https://twostrangers.social/chat) that automatically skips strangers until someone from your chosen country connects.
 
+**Install from Chrome Web Store**: https://chromewebstore.google.com/detail/twostrangers-country-skip/pkibppfknmanhhincdgkcidlnkebkkml *(v1.2.0 update for `twostrangers.social` is currently pending Store review; the manual ZIP below already includes v1.2.0)*
 **Web installation guide**: https://inerthel-agi.github.io/twostrangers-switch-country/
 
 > [!WARNING]
@@ -13,7 +14,8 @@ Browser extension (Manifest V3) for [TwoStrangers](https://twostrangers.social/c
 ## Features
 
 - **Country filter**: pick any ISO country with its code and flag in the popup (matched by flag emoji and country name).
-- **Configurable auto-skip**: ON/OFF switch and adjustable average delay between skips (`0.0 s` to `3.0 s`, randomized ±50% to avoid rate limits).
+- **Configurable auto-skip**: ON/OFF switch, adjustable average delay (`0.0 s` to `5.0 s`, randomized ±50%), and automatic support for TwoStrangers' skip cooldown guard.
+- **Light & Dark mode**: built-in theme switch in the popup header.
 - **Match alerts**: audio chime + clickable desktop notification to jump straight back to the tab.
 - **Live stats & difficulty insight**:
   - **Strangers skipped**: total strangers skipped for not matching your country.
@@ -23,7 +25,16 @@ Browser extension (Manifest V3) for [TwoStrangers](https://twostrangers.social/c
   - **Per-country history & auto-reset**: switching countries automatically resets the current counters while keeping cumulative stats per country in the **History** tab.
 - **Auto-recovery**: clicks *Next* when a chat ends, retries *Try again* with exponential backoff on server errors, and recovers automatically if a skip stalls.
 
-## Installation (Developer Mode)
+## Installation
+
+### Option 1 — Chrome Web Store (recommended)
+
+Install directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/twostrangers-country-skip/pkibppfknmanhhincdgkcidlnkebkkml).
+
+> [!NOTE]
+> `v1.2.0` (which adds `twostrangers.social`, skip cooldown support, and dark mode) is currently pending Chrome Web Store review (Store is still serving `v1.1.0`). Until approved, use **Option 2** below to get `v1.2.0` immediately.
+
+### Option 2 — Manual install (Developer Mode, latest v1.2.0)
 
 1. **Download the project**:
    - Download the [ZIP archive](https://github.com/inerthel-agi/twostrangers-switch-country/archive/refs/heads/main.zip) and extract it (or run `git clone https://github.com/inerthel-agi/twostrangers-switch-country.git`).

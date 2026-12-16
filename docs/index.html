@@ -191,6 +191,16 @@
     }
     .dl-btn:hover { translate: 0 -1px; box-shadow: 0 3px 0 var(--ink); }
     .dl-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .store-box {
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      border: 2px solid var(--ink);
+      border-radius: 14px;
+      background: #fffcf4;
+      box-shadow: 0 3px 0 var(--ink);
+    }
+    .store-box p { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; }
+    .subhead { margin: 18px 0 10px; font-size: 14px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
 
     /* Copyable browser URLs */
     .urls {
@@ -287,6 +297,14 @@
 
       <section aria-labelledby="install-title">
         <h2 id="install-title">How to install the extension</h2>
+
+        <div class="store-box">
+          <strong>Option 1 — Chrome Web Store (1-click)</strong>
+          <p>Install directly from the official listing. <em>Note: v1.2.0 (supporting <code>twostrangers.social</code>, skip cooldown, and dark mode) is currently pending Store review — the Store is still serving v1.1.0.</em></p>
+          <a class="dl-btn" href="https://chromewebstore.google.com/detail/twostrangers-country-skip/pkibppfknmanhhincdgkcidlnkebkkml" target="_blank" rel="noopener noreferrer">Open on Chrome Web Store</a>
+        </div>
+
+        <h3 class="subhead">Option 2 — Manual install (latest v1.2.0)</h3>
         <ol class="steps">
           <li>
             <div>
@@ -353,7 +371,7 @@
     </main>
 
     <footer>
-      Manifest V3 extension for <a href="https://twostrangers.social/chat" target="_blank" rel="noopener noreferrer">TwoStrangers</a> · <a href="https://github.com/inerthel-agi/twostrangers-switch-country" target="_blank" rel="noopener noreferrer">Source on GitHub</a> · <a href="./privacy.html">Privacy Policy</a> · Chromium browsers only.
+      Manifest V3 extension for <a href="https://twostrangers.social/chat" target="_blank" rel="noopener noreferrer">TwoStrangers</a> · <a href="https://chromewebstore.google.com/detail/twostrangers-country-skip/pkibppfknmanhhincdgkcidlnkebkkml" target="_blank" rel="noopener noreferrer">Chrome Web Store</a> · <a href="https://github.com/inerthel-agi/twostrangers-switch-country" target="_blank" rel="noopener noreferrer">Source on GitHub</a> · <a href="./privacy.html">Privacy Policy</a> · Chromium browsers only.
     </footer>
   </div>
 
