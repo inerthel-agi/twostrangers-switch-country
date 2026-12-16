@@ -3,9 +3,12 @@
 // "matched" = no skip pending after a matching connection. Every new connection or
 // departure message is evaluated in both states, so a manual skip resumes the search.
 
-// Supported formats: the current app ("Connected to a stranger in 🇯🇵 Japan! Say hi!" in a
-// reused .peer element, "Stranger left the chat.", errors with a "Try again" button) and the legacy /chat page
-// ("🇯🇵 Stranger from Japan.", "The stranger left.").
+// Supported formats:
+// - Current twostrangers.social app (v59+): persistent #peerBanner (.peer) rebuilt on every render
+//   with .peer__line + .peer__flag + optional .peer__dist, .msg--end departures (localized),
+//   #hintBtn reconnect button, and #actionBtn (.btn-next) with btn-next--guard / aria-disabled
+//   skip cooldown (1500 ms) and btn-next--stop while waiting/busy.
+// - Legacy /chat page: "🇯🇵 Stranger from Japan.", "The stranger left.", #nextBtn, #banner.
 const CONNECT_RE = /^(?:Connected to a stranger in (.+)! Say hi!|Stranger from (.+)\.)$/i;
 const LEAVE_RE = /^(?:Stranger left the chat|The stranger left)\.$/i;
 const ERROR_RE = /^(?:Connection lost|The server is full right now)\.$/i;
@@ -14,9 +17,9 @@ const EMOJI_RE = /[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D]/
 const FLAG_RE = /\p{Regional_Indicator}{2}/u;
 const NEXT_SELECTOR = ".btn-next, #nextBtn";
 const MANUAL_SELECTOR = ".btn-next, #nextBtn, #bannerBtn";
-// Chat messages typed by either participant (excludes system/end/typing notes).
+// Chat messages typed by either participant (excludes system/end/typing/card notes).
 const CHAT_BUBBLE_SELECTOR =
-  ".msg:not(.msg--end):not(.msg--sys):not(.msg--system):not(.msg--info):not(.msg--status):not(.msg--notice):not(.msg--meta):not(.msg--start):not(.msg--event):not(.msg--typing)";
+  ".msg:not(.msg--end):not(.msg--sys):not(.msg--system):not(.msg--info):not(.msg--status):not(.msg--notice):not(.msg--meta):not(.msg--start):not(.msg--event):not(.msg--typing):not(.msg--card)";
 // Messages typed by either participant or inside an editor: never read them as system notes.
 const CHAT_MSG_SELECTOR = `${CHAT_BUBBLE_SELECTOR}, [contenteditable]`;
 // Average wait before each skip, set in the popup; the actual wait is randomised ±50% (anti rate-limit).
@@ -25,14 +28,14 @@ const DEFAULT_DELAY_MS = 300;
 // new chat (capped), so reconnects never hammer a full or rate-limiting server.
 const RETRY_DELAY_MS = [1000, 2000];
 const RETRY_MAX_MS = 16000;
-const BUTTON_RETRY_MS = 150;
+const BUTTON_RETRY_MS = 120;
 const WATCHDOG_MS = 1500;
 const OBSERVER_OPTS = {
   childList: true,
   subtree: true,
   characterData: true,
   attributes: true,
-  attributeFilter: ["hidden", "class", "style"],
+  attributeFilter: ["hidden", "class", "style", "disabled", "aria-disabled"],
 };
 const STAT_KEYS = ["skips", "ghosted", "chats"];
 // Common server country names that differ from Chrome's Intl.DisplayNames when no flag emoji is present.
@@ -93,9 +96,16 @@ const cleanCountry = (name) => {
 const visible = (el) => Boolean(el && el.isConnected && el.checkVisibility());
 const stillValid = () => !dead && enabled && skipRoom === room && visible(skipTrigger);
 const isAlive = () => !dead && (!hasRuntimeId || Boolean(chrome.runtime?.id));
-
-const isCountryMatch = (raw, name) =>
-  Boolean((code && flagCode(raw) === code) || (country && cleanCountry(name) === cleanCountry(country)));
+const isStopButton = (btn) => Boolean(btn && btn.classList.contains("btn-next--stop"));
+const isButtonBlocked = (btn) =>
+  Boolean(
+    !btn ||
+      btn.disabled ||
+      btn.getAttribute("aria-disabled") === "true" ||
+      btn.classList.contains("btn-next--guard"),
+  );
+const isCountryMatch = (raw, name, iso = flagCode(raw)) =>
+  Boolean((code && iso && iso === code) || (country && name && cleanCountry(name) === cleanCountry(country)));
 
 function syncObserver() {
   if (!observer || !document.body) return;
@@ -150,7 +160,7 @@ function safeChrome(fn) {
 
 // "🇰🇷" -> "KR": the server-provided name may differ from the popup list, the flag doesn't.
 function flagCode(text) {
-  const flag = text.match(FLAG_RE)?.[0];
+  const flag = (text || "").match(FLAG_RE)?.[0];
   return flag ? [...flag].map((c) => String.fromCharCode(c.codePointAt(0) - 0x1f1e6 + 65)).join("") : "";
 }
 
@@ -253,8 +263,10 @@ function scheduleSkip(trigger, countSkip = true) {
     // The room changed in the meantime (manual skip, departure): don't skip blindly.
     if (!stillValid()) return clearSkip();
     const btn = document.querySelector(NEXT_SELECTOR);
-    // Button temporarily absent or disabled (e.g. during transition): retry shortly instead of giving up.
-    if (!btn || btn.disabled) {
+    // In v59+, #actionBtn becomes "Stop" (btn-next--stop) while searching/busy: never click it or it exits /chat.
+    if (isStopButton(btn)) return clearSkip();
+    // Button temporarily absent, disabled, or held by the 1.5s skip cooldown guard (btn-next--guard / aria-disabled): wait & retry.
+    if (isButtonBlocked(btn)) {
       skipTimer = setTimeout(attempt, BUTTON_RETRY_MS);
       return;
     }
@@ -263,12 +275,14 @@ function scheduleSkip(trigger, countSkip = true) {
       roomSkipCounted = true;
       incrementStat("skips");
     }
-    // Skipping a live chat asks for a confirmation ("Skip?"). Once the site has re-rendered
-    // (it flushes in a microtask), confirm right away if we are still in the same room.
+    // Skipping a live chat asks for a confirmation ("Skip?"). Once the site has re-rendered,
+    // confirm right away if we are still in the same room and the button is not Stop/guarded.
     if (!countSkip) return clearSkip();
     queueMicrotask(() => {
       const confirmBtn = document.querySelector(NEXT_SELECTOR);
-      if (stillValid() && confirmBtn && !confirmBtn.disabled) confirmBtn.click();
+      if (stillValid() && confirmBtn && !isStopButton(confirmBtn) && !isButtonBlocked(confirmBtn)) {
+        confirmBtn.click();
+      }
       clearSkip();
     });
   };
@@ -276,13 +290,26 @@ function scheduleSkip(trigger, countSkip = true) {
 }
 
 function findRetryButton(errorMessage) {
+  // Modern v59+: explicit #hintBtn (never click .hint__btn--leave "Find someone new").
+  const container = errorMessage.closest?.("#hint, .hint") || errorMessage.parentElement;
+  if (container) {
+    const hintBtn = container.querySelector("#hintBtn");
+    if (hintBtn) return hintBtn;
+  }
   let el = errorMessage.parentElement;
   for (let depth = 0; el && el !== document.body && depth < 3; depth++, el = el.parentElement) {
-    const buttons = el.querySelectorAll("button");
+    const buttons = [...el.querySelectorAll("button")].filter((b) => !b.classList.contains("hint__btn--leave"));
     if (!buttons.length) continue;
-    return [...buttons].find((b) => /try again/i.test(b.textContent)) || buttons[0];
+    return buttons.find((b) => /try again/i.test(b.textContent)) || buttons[0];
   }
   return null;
+}
+
+function canRetryError(errorMessage, btn) {
+  if (!enabled || !btn || btn.disabled || !visible(btn) || !visible(errorMessage)) return false;
+  // On modern v59+, #hintBtn is only unhidden when manual reconnect is actually required (never during busy/too_fast countdowns).
+  if (btn.id === "hintBtn") return true;
+  return ERROR_RE.test(normalize(errorMessage.textContent));
 }
 
 // Press the chat's own "Try again" button, again and again while the error stays on screen.
@@ -295,12 +322,10 @@ function scheduleRetry(errorMessage) {
     retryTimer = null;
     if (!isAlive()) return teardown();
     const btn = findRetryButton(errorMessage);
-    if (!enabled || !btn || btn.disabled || !visible(btn) || !visible(errorMessage) || !ERROR_RE.test(normalize(errorMessage.textContent))) {
-      return;
-    }
+    if (!canRetryError(errorMessage, btn)) return;
     retries++;
     btn.click();
-    if (visible(errorMessage) && ERROR_RE.test(normalize(errorMessage.textContent))) {
+    if (canRetryError(errorMessage, findRetryButton(errorMessage))) {
       scheduleRetry(errorMessage);
     }
   }, Math.min(RETRY_MAX_MS, wait * 2 ** retries));
@@ -327,47 +352,154 @@ function beep() {
   }
 }
 
+function handleConnect(el, raw, name, iso) {
+  room++;
+  roomLeaveHandled = false;
+  roomChatCounted = false;
+  roomSkipCounted = false;
+  retries = 0;
+  clearRetry();
+  const matched = isCountryMatch(raw, name, iso);
+  roomMatched = matched;
+  if (matched) {
+    clearSkip();
+    trackChatIfStarted();
+    beep();
+    safeChrome(() => chrome.runtime.sendMessage({ type: "match", country: name || country || iso }));
+  } else {
+    scheduleSkip(el, true);
+  }
+}
+
+function handleLeave(el) {
+  if (roomMatched && !roomLeaveHandled) {
+    roomLeaveHandled = true;
+    if (!trackChatIfStarted()) incrementStat("ghosted");
+  }
+  scheduleSkip(el, false);
+}
+
 function handle(el, raw, text) {
   const m = text.match(CONNECT_RE);
   if (m) {
-    room++;
-    roomLeaveHandled = false;
-    roomChatCounted = false;
-    roomSkipCounted = false;
-    retries = 0;
-    clearRetry();
-    const name = (m[1] || m[2]).trim();
-    const matched = isCountryMatch(raw, name);
-    roomMatched = matched;
-    if (matched) {
-      clearSkip();
-      trackChatIfStarted();
-      beep();
-      safeChrome(() => chrome.runtime.sendMessage({ type: "match", country: name }));
-    } else {
-      scheduleSkip(el, true);
-    }
+    handleConnect(el, raw, (m[1] || m[2]).trim(), flagCode(raw));
   } else if (LEAVE_RE.test(text)) {
-    if (roomMatched && !roomLeaveHandled) {
-      roomLeaveHandled = true;
-      if (!trackChatIfStarted()) incrementStat("ghosted");
-    }
-    scheduleSkip(el, false);
+    handleLeave(el);
   } else if (ERROR_RE.test(text)) {
     scheduleRetry(el);
   }
 }
 
-// Self-healing sweep: recovers if a skip confirmation failed, a button was disabled,
+// Read the persistent #peerBanner (.peer) element in v59+ (rebuilt on every renderChat(), localized,
+// with .peer__line + .peer__flag + optional .peer__dist) as well as older .peer banners.
+function readPeerBanner(peerEl) {
+  const lineEl = peerEl.querySelector(".peer__line") || peerEl;
+  const raw = lineEl.textContent || "";
+  const text = normalize(raw);
+  if (!text) return null;
+  const flagEl = lineEl.querySelector(".peer__flag");
+  const iso = flagCode(flagEl ? flagEl.textContent : raw);
+  const m = text.match(CONNECT_RE);
+  const name = m ? (m[1] || m[2]).trim() : "";
+  if (!m && !flagEl && !peerEl.querySelector(".peer__line")) return null;
+  return { raw, text, iso, name };
+}
+
+function checkPeerBanner(peerEl) {
+  if (!peerEl) return;
+  if (!visible(peerEl)) {
+    seen.delete(peerEl);
+    return;
+  }
+  const info = readPeerBanner(peerEl);
+  if (!info) {
+    seen.delete(peerEl);
+    return;
+  }
+  // Key `seen` on the persistent .peer container using .peer__line text so renderChat()
+  // rebuilding .peer__line on typing/online updates never re-triggers a new room.
+  const key = `${info.iso}|${info.text}`;
+  if (seen.get(peerEl) !== key) {
+    seen.set(peerEl, key);
+    handleConnect(peerEl, info.raw, info.name, info.iso);
+  }
+}
+
+function checkHintBtn(hintBtn) {
+  if (!hintBtn) return;
+  const hint = hintBtn.closest("#hint, .hint") || hintBtn.parentElement;
+  const hintTextEl = hint?.querySelector("#hintText, .hint__text") || hint;
+  if (!visible(hintBtn) || !visible(hintTextEl)) {
+    seen.delete(hintBtn);
+    return;
+  }
+  const key = normalize(hintTextEl.textContent || "retry");
+  if (seen.get(hintBtn) !== key) {
+    seen.set(hintBtn, key);
+    scheduleRetry(hintTextEl);
+  }
+}
+
+// Self-healing sweep: recovers if a skip confirmation failed, a button was guarded/disabled,
 // a single Escape cancelled a skip, or two same-country rooms coalesced without hiding .peer.
 function reconcile() {
   if (!isAlive()) return teardown();
   if (!enabled || (!country && !code) || !document.body || skipTimer || retryTimer) return;
+
+  // 1. Check structured .peer banner (v59+ and SPA)
+  const peerEl = document.querySelector("#peerBanner, .peer");
+  if (peerEl) {
+    if (!visible(peerEl)) {
+      seen.delete(peerEl);
+    } else {
+      const info = readPeerBanner(peerEl);
+      if (info) {
+        const key = `${info.iso}|${info.text}`;
+        if (seen.get(peerEl) !== key) {
+          seen.set(peerEl, key);
+          handleConnect(peerEl, info.raw, info.name, info.iso);
+          return;
+        }
+        if (!isCountryMatch(info.raw, info.name, info.iso)) {
+          roomMatched = false;
+          scheduleSkip(peerEl, true);
+          return;
+        }
+        roomMatched = true;
+        trackChatIfStarted();
+      }
+    }
+  }
+
+  // 2. Check structured .msg--end departure (any language)
+  for (const endEl of document.querySelectorAll(".msg--end")) {
+    if (!visible(endEl)) continue;
+    const text = normalize(endEl.textContent || "");
+    if (seen.get(endEl) !== text) {
+      seen.set(endEl, text);
+      handleLeave(endEl);
+    } else {
+      scheduleSkip(endEl, false);
+    }
+    return;
+  }
+
+  // 3. Check structured #hintBtn reconnect error (any language)
+  const hintBtn = document.getElementById("hintBtn");
+  if (hintBtn && visible(hintBtn)) {
+    const hintTextEl = hintBtn.closest("#hint, .hint")?.querySelector("#hintText, .hint__text") || hintBtn.parentElement;
+    if (hintTextEl && visible(hintTextEl)) {
+      scheduleRetry(hintTextEl);
+      return;
+    }
+  }
+
+  // 4. Fallback text walk for legacy /chat page & harness
   const checked = new Set();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     let el = walker.currentNode.parentElement;
-    if (!el || el.closest(CHAT_MSG_SELECTOR)) continue;
+    if (!el || el.closest(CHAT_MSG_SELECTOR) || el.closest("#peerBanner, .peer")) continue;
     for (let depth = 0; el && el !== document.body && depth < 4; depth++, el = el.parentElement) {
       if (checked.has(el)) break;
       const raw = el.textContent;
@@ -409,6 +541,23 @@ function reconcile() {
 function checkTextNode(node) {
   let el = node.parentElement;
   if (!el) return;
+  const peerEl = el.closest("#peerBanner, .peer");
+  if (peerEl) {
+    checkPeerBanner(peerEl);
+    return;
+  }
+  const endEl = el.closest(".msg--end");
+  if (endEl) {
+    if (!visible(endEl)) seen.delete(endEl);
+    else {
+      const text = normalize(endEl.textContent || "");
+      if (text && seen.get(endEl) !== text) {
+        seen.set(endEl, text);
+        handleLeave(endEl);
+      }
+    }
+    return;
+  }
   if (el.closest(CHAT_MSG_SELECTOR)) {
     if (roomMatched && el.closest(CHAT_BUBBLE_SELECTOR)) trackChatIfStarted();
     return;
@@ -420,7 +569,7 @@ function checkTextNode(node) {
       seen.delete(el); // e.g. the hint went back to "Looking for someone…": the same error may return
       continue;
     }
-    // The .peer banner is hidden between rooms and may come back with the same text.
+    // The banner is hidden between rooms and may come back with the same text.
     if (!el.checkVisibility()) seen.delete(el);
     else if (seen.get(el) !== text) {
       seen.set(el, text);
@@ -434,6 +583,23 @@ function scan(root) {
   if (!root || !isAlive()) return;
   if (root.nodeType === Node.TEXT_NODE) return checkTextNode(root);
   if (root.nodeType !== Node.ELEMENT_NODE) return;
+  if (root.matches?.("#peerBanner, .peer")) {
+    checkPeerBanner(root);
+    return;
+  }
+  const ancestorPeer = root.closest?.("#peerBanner, .peer");
+  if (ancestorPeer) {
+    checkPeerBanner(ancestorPeer);
+    return;
+  }
+  if (root.id === "hintBtn") {
+    checkHintBtn(root);
+    return;
+  }
+  const peerEl = root.querySelector?.("#peerBanner, .peer");
+  if (peerEl) checkPeerBanner(peerEl);
+  const hintBtn = root.querySelector?.("#hintBtn");
+  if (hintBtn) checkHintBtn(hintBtn);
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) checkTextNode(walker.currentNode);
 }
@@ -452,8 +618,13 @@ if (document.body) {
     if (!isAlive()) return teardown();
     if (!enabled || (!country && !code)) return;
     for (const r of records) {
-      if (r.type === "childList") r.addedNodes.forEach(scan);
-      else scan(r.target);
+      if (r.type === "childList") {
+        // When clear(els.peer) empties #peerBanner, scan(r.target) clears `seen` on #peerBanner.
+        if (r.target?.matches?.("#peerBanner, .peer")) checkPeerBanner(r.target);
+        r.addedNodes.forEach(scan);
+      } else {
+        scan(r.target);
+      }
     }
   });
 

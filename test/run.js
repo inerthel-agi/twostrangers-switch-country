@@ -202,14 +202,110 @@ srv.listen(0, "127.0.0.1", async () => {
         const krHist = store.history && store.history.KR;
         out.push((krHist && krHist.skips > 0 && krHist.chats > 0 ? "PASS " : "FAIL ") + "content.js records per-country history " + JSON.stringify({ krHist }));
 
+        // --- v59 twostrangers.social tests ---
+        // Simulate v59 DOM: #peerBanner rebuilt on every render with .peer__line + .peer__flag + .peer__dist,
+        // #actionBtn with btn-next--guard / aria-disabled cooldown & btn-next--stop while waiting.
+        peer.remove();
+        nb.remove();
+        const v59Peer = document.createElement("div");
+        v59Peer.className = "peer bidi";
+        v59Peer.id = "peerBanner";
+        v59Peer.hidden = true;
+        const v59Btn = document.createElement("button");
+        v59Btn.type = "button";
+        v59Btn.className = "btn-next";
+        v59Btn.id = "actionBtn";
+        v59Btn.innerHTML = '<span id="actionText">Skip</span><span class="btn-next__key">(Esc)</span>';
+        document.body.append(v59Peer, v59Btn);
+
+        let v59Guarded = false, v59Stop = false, v59Confirm = false, v59Moves = 0, v59StopClicks = 0;
+        const renderV59Peer = (flagEmoji, lineText, distText) => {
+          v59Peer.replaceChildren();
+          const line = document.createElement("span");
+          line.className = "peer__line";
+          const bdi = document.createElement("bdi");
+          bdi.className = "peer__flag";
+          bdi.textContent = flagEmoji;
+          line.append(lineText[0], bdi, lineText[1]);
+          v59Peer.appendChild(line);
+          if (distText) {
+            const dist = document.createElement("span");
+            dist.className = "peer__dist";
+            dist.textContent = distText;
+            v59Peer.appendChild(dist);
+          }
+          v59Peer.hidden = false;
+        };
+        const setGuard = (on) => {
+          v59Guarded = on;
+          v59Btn.classList.toggle("btn-next--guard", on);
+          if (on) v59Btn.setAttribute("aria-disabled", "true");
+          else v59Btn.removeAttribute("aria-disabled");
+        };
+        const setStop = (on) => {
+          v59Stop = on;
+          v59Btn.classList.toggle("btn-next--stop", on);
+        };
+        v59Btn.addEventListener("click", () => {
+          if (v59Stop) { v59StopClicks++; return; }
+          if (v59Guarded) return;
+          if (!v59Peer.hidden && !v59Confirm) {
+            v59Confirm = true;
+            v59Btn.classList.add("btn-next--confirm");
+            // Simulate renderChat() clearing and rebuilding #peerBanner on click 1!
+            renderV59Peer("🇫🇷", ["Connected to a stranger in ", " France! Say hi!"], "About 8,900 km away");
+            return;
+          }
+          v59Confirm = false;
+          v59Btn.classList.remove("btn-next--confirm");
+          v59Moves++;
+          v59Peer.hidden = true;
+          v59Peer.replaceChildren();
+          msgs.replaceChildren();
+          setStop(true);
+        });
+
+        // 1. Guarded skip waits for cooldown, then confirms despite #peerBanner rebuild on click 1
+        chrome.storage.local.set({ country: "South Korea", code: "KR", enabled: true, delay: 50 });
+        await new Promise((r) => setTimeout(r, 50));
+        setStop(false);
+        setGuard(true);
+        renderV59Peer("🇫🇷", ["Connected to a stranger in ", " France! Say hi!"], "About 8,900 km away");
+        await new Promise((r) => setTimeout(r, 250));
+        const movedDuringGuard = v59Moves;
+        setGuard(false);
+        await new Promise((r) => setTimeout(r, 350));
+        out.push((movedDuringGuard === 0 && v59Moves === 1 && v59Peer.hidden && v59StopClicks === 0 ? "PASS " : "FAIL ") + "v59 skip waits out btn-next--guard, survives peer rebuild, never clicks Stop " + JSON.stringify({ movedDuringGuard, v59Moves, hidden: v59Peer.hidden, v59StopClicks }));
+
+        // 2. Non-English i18n match (French) via .peer__flag + rebuild does NOT re-notify + localized .msg--end auto-skips
+        const sentBeforeFr = sent.length;
+        setStop(false);
+        setGuard(false);
+        renderV59Peer("🇰🇷", ["Connecté à un inconnu en ", " Corée du Sud ! Dis bonjour !"], "À environ 9 000 km");
+        await new Promise((r) => setTimeout(r, 150));
+        // Simulate renderChat() rebuilding #peerBanner during the same matched chat (typing/online tick)
+        renderV59Peer("🇰🇷", ["Connecté à un inconnu en ", " Corée du Sud ! Dis bonjour !"], "À environ 9 000 km");
+        await new Promise((r) => setTimeout(r, 150));
+        const sentDelta = sent.length - sentBeforeFr;
+        out.push((sentDelta === 1 && v59Moves === 1 ? "PASS " : "FAIL ") + "v59 localized French match via .peer__flag (no duplicate alert on rebuild) " + JSON.stringify({ sentDelta, v59Moves }));
+
+        v59Peer.hidden = true;
+        v59Peer.replaceChildren();
+        const frEnd = document.createElement("div");
+        frEnd.className = "msg msg--end bidi";
+        frEnd.textContent = "L'inconnu a quitté le chat.";
+        msgs.appendChild(frEnd);
+        await new Promise((r) => setTimeout(r, 250));
+        out.push((v59Moves === 2 && v59StopClicks === 0 ? "PASS " : "FAIL ") + "v59 localized .msg--end auto-skips once " + JSON.stringify({ v59Moves, v59StopClicks }));
+
+        // Restore a peer element for the context-invalidation test below
         let uncaught = 0;
         window.addEventListener("error", () => uncaught++);
         chrome.storage.local.get = () => { throw new Error("Extension context invalidated."); };
-        peer.hidden = true;
-        await new Promise((r) => setTimeout(r, 50));
-        peer.firstChild.nodeValue = "Connected to a stranger in 🇫🇷 France! Say hi!";
-        peer.hidden = false;
-        await new Promise((r) => setTimeout(r, 600));
+        setStop(false);
+        setGuard(false);
+        renderV59Peer("🇫🇷", ["Connected to a stranger in ", " France! Say hi!"], "");
+        await new Promise((r) => setTimeout(r, 300));
         out.push((uncaught === 0 ? "PASS " : "FAIL ") + "Extension context invalidated caught & torn down " + JSON.stringify({ uncaught }));
         return out;
       })()`,
