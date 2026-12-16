@@ -265,17 +265,20 @@ srv.listen(0, "127.0.0.1", async () => {
           setStop(true);
         });
 
-        // 1. Guarded skip waits for cooldown, then confirms despite #peerBanner rebuild on click 1
-        chrome.storage.local.set({ country: "South Korea", code: "KR", enabled: true, delay: 50 });
+        // 1. Guarded skip waits for cooldown, then confirms despite #peerBanner rebuild on click 1, counting skips +1 only
+        chrome.storage.local.set({ country: "South Korea", code: "KR", enabled: true, delay: 0 });
         await new Promise((r) => setTimeout(r, 50));
+        const skipsBeforeV59 = store.skips || 0;
         setStop(false);
         setGuard(true);
         renderV59Peer("🇫🇷", ["Connected to a stranger in ", " France! Say hi!"], "About 8,900 km away");
         await new Promise((r) => setTimeout(r, 250));
         const movedDuringGuard = v59Moves;
+        const skipsDuringGuard = (store.skips || 0) - skipsBeforeV59;
         setGuard(false);
         await new Promise((r) => setTimeout(r, 350));
-        out.push((movedDuringGuard === 0 && v59Moves === 1 && v59Peer.hidden && v59StopClicks === 0 ? "PASS " : "FAIL ") + "v59 skip waits out btn-next--guard, survives peer rebuild, never clicks Stop " + JSON.stringify({ movedDuringGuard, v59Moves, hidden: v59Peer.hidden, v59StopClicks }));
+        const skipsAfterV59 = (store.skips || 0) - skipsBeforeV59;
+        out.push((movedDuringGuard === 0 && skipsDuringGuard === 0 && v59Moves === 1 && skipsAfterV59 === 1 && v59Peer.hidden && v59StopClicks === 0 ? "PASS " : "FAIL ") + "v59 skip waits out btn-next--guard (delay 0), survives peer rebuild, skips +1 only " + JSON.stringify({ movedDuringGuard, skipsDuringGuard, v59Moves, skipsAfterV59, hidden: v59Peer.hidden, v59StopClicks }));
 
         // 2. Non-English i18n match (French) via .peer__flag + rebuild does NOT re-notify + localized .msg--end auto-skips
         const sentBeforeFr = sent.length;

@@ -1,3 +1,7 @@
+(() => {
+// Tear down any prior instance if re-injected into the same isolated world.
+window.__tsSkipperTeardown?.();
+
 // Auto-skip strangers until one from the chosen country connects.
 // States: "searching" = a skip is pending or will be scheduled on the next mismatch;
 // "matched" = no skip pending after a matching connection. Every new connection or
@@ -53,9 +57,6 @@ const COUNTRY_ALIASES = {
   burma: "myanmar (burma)",
   "korea, republic of": "south korea",
 };
-
-// Tear down any prior instance if re-injected into the same isolated world.
-window.__tsSkipperTeardown?.();
 
 // Track whether chrome.runtime.id existed at load (true in Chrome, false in the test harness stub).
 const hasRuntimeId = Boolean(typeof chrome !== "undefined" && chrome.runtime?.id);
@@ -270,19 +271,28 @@ function scheduleSkip(trigger, countSkip = true) {
       skipTimer = setTimeout(attempt, BUTTON_RETRY_MS);
       return;
     }
+    const triggerEl = skipTrigger;
     btn.click();
-    if (countSkip && !roomSkipCounted) {
-      roomSkipCounted = true;
-      incrementStat("skips");
-    }
+    const recordIfSkipped = () => {
+      if (countSkip && !roomSkipCounted && !visible(triggerEl)) {
+        roomSkipCounted = true;
+        incrementStat("skips");
+      }
+    };
     // Skipping a live chat asks for a confirmation ("Skip?"). Once the site has re-rendered,
     // confirm right away if we are still in the same room and the button is not Stop/guarded.
     if (!countSkip) return clearSkip();
     queueMicrotask(() => {
+      if (!visible(triggerEl)) {
+        recordIfSkipped();
+        clearSkip();
+        return;
+      }
       const confirmBtn = document.querySelector(NEXT_SELECTOR);
       if (stillValid() && confirmBtn && !isStopButton(confirmBtn) && !isButtonBlocked(confirmBtn)) {
         confirmBtn.click();
       }
+      recordIfSkipped();
       clearSkip();
     });
   };
@@ -671,3 +681,4 @@ safeChrome(() =>
   }),
 );
 safeChrome(() => chrome.storage.onChanged.addListener(onStorageChanged));
+})();
