@@ -9,12 +9,27 @@ const reset = $("reset");
 const delay = $("delay");
 const insight = $("insight");
 const insightText = $("insight-text");
+const themeToggle = $("theme-toggle");
 const historyToggle = $("history-toggle");
 const viewMain = $("view-main");
 const viewHistory = $("view-history");
 const historyList = $("history-list");
 const historyEmpty = $("history-empty");
 const clearHistoryBtn = $("clear-history");
+
+function applyTheme(mode) {
+  const dark = mode === "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  themeToggle.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+  themeToggle.title = dark ? "Light mode" : "Dark mode";
+  try { localStorage.setItem("ts-theme", dark ? "dark" : "light"); } catch {}
+}
+
+// Apply cached theme synchronously to avoid any flash on popup open.
+try {
+  const cached = localStorage.getItem("ts-theme");
+  if (cached === "dark" || cached === "light") applyTheme(cached);
+} catch {}
 
 for (const [code, name] of Object.entries(COUNTRIES)) select.add(new Option(name, code));
 
@@ -158,8 +173,9 @@ function resolveCode(code, country) {
 }
 
 chrome.storage.local.get(
-  { code: "", country: "France", enabled: false, skips: 0, ghosted: 0, chats: 0, history: {}, delay: 300 },
+  { code: "", country: "France", enabled: false, skips: 0, ghosted: 0, chats: 0, history: {}, delay: 300, theme: "light" },
   (s) => {
+    applyTheme(s.theme === "dark" ? "dark" : "light");
     const validCode = s.code && s.code in COUNTRIES ? s.code : "";
     const resolved = validCode || resolveCode("", s.country);
     select.value = resolved;
@@ -204,6 +220,12 @@ window.addEventListener("pagehide", () => {
 });
 reset.addEventListener("click", () => chrome.storage.local.set({ skips: 0, ghosted: 0, chats: 0 }));
 
+themeToggle.addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(next);
+  chrome.storage.local.set({ theme: next });
+});
+
 historyToggle.addEventListener("click", () => {
   showingHistory = !showingHistory;
   viewMain.hidden = showingHistory;
@@ -241,4 +263,5 @@ chrome.storage.onChanged.addListener((changes, area) => {
     delay.value = changes.delay.newValue ?? 300;
     showDelay();
   }
+  if (changes.theme) applyTheme(changes.theme.newValue === "dark" ? "dark" : "light");
 });

@@ -337,6 +337,15 @@ srv.listen(0, "127.0.0.1", async () => {
         out.push((historyVisible && items === 3 ? "PASS " : "FAIL ") + "history tab lists all countries " + JSON.stringify({ historyVisible, items }));
         document.getElementById("history-toggle").click();
 
+        // Theme switch toggles dark/light mode and persists in storage
+        document.getElementById("theme-toggle").click();
+        await new Promise((r) => setTimeout(r, 30));
+        const darkActive = document.documentElement.dataset.theme === "dark" && store.theme === "dark";
+        document.getElementById("theme-toggle").click();
+        await new Promise((r) => setTimeout(r, 30));
+        const lightActive = document.documentElement.dataset.theme === "light" && store.theme === "light";
+        out.push((darkActive && lightActive ? "PASS " : "FAIL ") + "theme switch toggles dark/light and persists " + JSON.stringify({ darkActive, lightActive }));
+
         // Switching country resets current counters to 000 while keeping history
         const select = document.getElementById("country");
         select.value = "JP";
